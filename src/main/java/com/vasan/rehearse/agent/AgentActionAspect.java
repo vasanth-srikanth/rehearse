@@ -1,0 +1,84 @@
+package com.vasan.rehearse.agent;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
+import org.aspectj.lang.annotation.Aspect;
+import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+@Aspect
+@Component
+public class AgentActionAspect {
+
+    @PersistenceContext
+    private EntityManager em;
+
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    @Around("@annotation(action)")
+    public Object around(ProceedingJoinPoint pjp, AgentAction action) throws Throwable {
+
+        if (!AgentContext.isSet()) {
+            return pjp.proceed();                 // normal call, not from an agent
+        }
+
+        AgentContext.Ctx ctx = AgentContext.get();
+        if (ctx.mode() == Mode.APPLY) {
+            return pjp.proceed();                 // approval check arrives in Milestone 3
+        }
+
+        Object id = arg(pjp, action.idParam());
+
+        JsonNode before = snapshot(action.entity(), id);   // MUST be before proceed()
+        Object result = pjp.proceed();                     // runs your real method
+        JsonNode after = snapshot(action.entity(), id);    // same entity, now mutated
+
+        ctx.plan().setChanges(diff(action.entity().getSimpleName(), id, before, after));
+        ctx.plan().setReversible(!action.compensation().isBlank());
+        ctx.plan().setCompensation(action.compensation());
+        return result;
+    }
+
+    private Object arg(ProceedingJoinPoint pjp, String name) {
+        MethodSignature sig = (MethodSignature) pjp.getSignature();
+        String[] names = sig.getParameterNames();          // works because Boot compiles with -parameters
+        for (int i = 0; i < names.length; i++) {
+            if (names[i].equals(name)) return pjp.getArgs()[i];
+        }
+        throw new IllegalStateException("Argument not found: " + name);
+    }
+
+    private JsonNode snapshot(Class<?> type, Object id) {
+        Object entity = em.find(type, id);
+        if (entity == null) return mapper.nullNode();
+        return mapper.valueToTree(entity);                 // why: em.find returns the SAME managed
+    }                                                      //      instance, so we copy it to JSON now
+
+    private List<Change> diff(String entityName, Object id, JsonNode before, JsonNode after) {
+        List<Change> out = new ArrayList<>();
+        if (before == null || before.isNull() || after == null || after.isNull()) return out;
+
+        before.fieldNames().forEachRemaining(field -> {
+            if (field.equals("id") || field.equals("version")) return;   // noisy, not interesting
+            JsonNode b = before.get(field);
+            JsonNode a = after.get(field);
+            if (!Objects.equals(b, a)) {
+                out.add(new Change(entityName, id, field, text(b), text(a)));
+            }
+        });
+        return out;
+    }
+
+    private Object text(JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        return node.isNumber() ? node.decimalValue() : node.asText();
+    }
+}

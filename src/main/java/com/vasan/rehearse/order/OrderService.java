@@ -1,5 +1,7 @@
 package com.vasan.rehearse.order;
 
+import com.vasan.rehearse.agent.AgentAction;
+import com.vasan.rehearse.agent.Risk;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,8 @@ public class OrderService {
     }
 
     @Transactional
+    @AgentAction(risk = Risk.HIGH, entity = Order.class,
+            idParam = "orderId", compensation = "reverseRefund")
     public Refund refundOrder(long orderId, BigDecimal amount) {
 
         Order order = orders.findById(orderId)
