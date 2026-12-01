@@ -42,4 +42,19 @@ public class OrderService {
 
         return refunds.save(new Refund(orderId, amount, Instant.now()));
     }
+
+    @Transactional
+    public void reverseRefund(long orderId, java.math.BigDecimal amount) {
+        Order order = orders.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown order " + orderId));
+
+        if (order.getStatus() != OrderStatus.REFUNDED) {
+            throw new IllegalStateException("Order " + orderId + " is not refunded");
+        }
+
+        order.setStatus(OrderStatus.PAID);
+
+        Wallet wallet = wallets.findById(1L).orElseThrow();
+        wallet.setBalance(wallet.getBalance().add(amount));
+    }
 }

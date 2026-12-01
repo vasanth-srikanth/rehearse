@@ -16,6 +16,16 @@ public class PendingPlan {
     private Instant expiresAt;
     private Object result;
 
+    public Long getAuditId() {
+        return auditId;
+    }
+
+    public void setAuditId(Long auditId) {
+        this.auditId = auditId;
+    }
+
+    private Long auditId;
+
     public PendingPlan(Plan plan, Supplier<Object> action) {
         this.plan = plan;
         this.action = action;

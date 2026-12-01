@@ -1,5 +1,7 @@
 package com.vasan.rehearse.agent;
 
+import com.vasan.rehearse.audit.AuditLog;
+import com.vasan.rehearse.audit.AuditService;
 import com.vasan.rehearse.order.OrderService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -13,11 +15,13 @@ public class AgentActionController {
     private final OrderService orders;
     private final AgentRunner runner;
     private final PlanStore store;
+    private final AuditService auditService;
 
-    public AgentActionController(OrderService orders, AgentRunner runner, PlanStore store) {
+    public AgentActionController(OrderService orders, AgentRunner runner, PlanStore store, AuditService auditService) {
         this.orders = orders;
         this.runner = runner;
         this.store = store;
+        this.auditService = auditService;
     }
 
     @PostMapping("/agent/actions/refund")
@@ -52,9 +56,19 @@ public class AgentActionController {
             return Map.of("planId", planId, "status", "APPLIED", "result", p.getResult());
         }
         try {
-            var exec = runner.run(p.getPlan(), Mode.APPLY, p.getAction());
+            var auditRef = new java.util.concurrent.atomic.AtomicReference<AuditLog>();
+
+            var exec = runner.run(p.getPlan(), Mode.APPLY, () -> {
+                Object result = p.getAction().get();
+                auditRef.set(auditService.recordApply(p.getPlan(), p.getApprover()));
+                return result;
+            });
+
+            p.setAuditId(auditRef.get().getId());
             store.markApplied(p, exec.result());
-            return Map.of("planId", planId, "status", "APPLIED", "result", exec.result());
+
+            return Map.of("planId", planId, "status", "APPLIED",
+                    "auditId", auditRef.get().getId(), "result", exec.result());
         } catch (RuntimeException e) {
             store.markFailed(p);
             throw e;

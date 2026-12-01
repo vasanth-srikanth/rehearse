@@ -43,6 +43,8 @@ public class AgentActionAspect {
         JsonNode after = snapshot(action.entity(), id);    // same entity, now mutated
 
         ctx.plan().setChanges(diff(action.entity().getSimpleName(), id, before, after));
+        ctx.plan().setArgs(argumentMap(pjp));
+
         JsonNode v = before.get("version");
         if (v != null && !v.isNull()) {
             ctx.plan().setBaseVersion(v.asLong());
@@ -100,5 +102,14 @@ public class AgentActionAspect {
         long now = current.get("version").asLong();
         if (now != base)
             throw new StalePlanException("Plan is stale: expected version " + base + ", found " + now);
+    }
+
+    private java.util.Map<String, Object> argumentMap(ProceedingJoinPoint pjp) {
+        MethodSignature sig = (MethodSignature) pjp.getSignature();
+        String[] names = sig.getParameterNames();
+        Object[] values = pjp.getArgs();
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < names.length; i++) out.put(names[i], values[i]);
+        return out;
     }
 }

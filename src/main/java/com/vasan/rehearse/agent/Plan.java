@@ -3,6 +3,10 @@ package com.vasan.rehearse.agent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
+
+
 
 public class Plan {
 
@@ -15,6 +19,15 @@ public class Plan {
     private boolean reversible;
     private String compensation;
     private Long baseVersion;
+    private Map<String, Object> args = new LinkedHashMap<>();
+
+    public Map<String, Object> getArgs() {
+        return args;
+    }
+
+    public void setArgs(Map<String, Object> args) {
+        this.args = args;
+    }
 
     public Long getBaseVersion() {
         return baseVersion;
