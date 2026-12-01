@@ -11,6 +11,8 @@ import java.util.function.Supplier;
 @Component
 public class AgentRunner {
 
+    public record Execution<T>(Plan plan, T result) {}
+
     private final TransactionTemplate requiresNew;
 
     public AgentRunner(PlatformTransactionManager txManager) {
@@ -18,18 +20,18 @@ public class AgentRunner {
         this.requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    public Plan run(String agentId, String action, Risk risk, Mode mode, Supplier<?> call) {
-        String planId = "p_" + UUID.randomUUID().toString().substring(0, 8);
-        Plan plan = new Plan(planId, action, agentId, risk);
+    public <T> Execution<T> run(String agentId, String action, Risk risk, Mode mode, Supplier<T> call) {
+        Plan plan = new Plan("p_" + UUID.randomUUID().toString().substring(0, 8), action, agentId, risk);
+        return run(plan, mode, call);
+    }
 
+    public <T> Execution<T> run(Plan plan, Mode mode, Supplier<T> call) {
         return requiresNew.execute(status -> {
-            AgentContext.set(new AgentContext.Ctx(agentId, mode, plan));
+            AgentContext.set(new AgentContext.Ctx(plan.getAgent(), mode, plan));
             try {
-                call.get();
-                if (mode == Mode.PLAN) {
-                    status.setRollbackOnly();
-                }
-                return plan;
+                T result = call.get();
+                if (mode == Mode.PLAN) status.setRollbackOnly();
+                return new Execution<>(plan, result);
             } finally {
                 AgentContext.clear();
             }

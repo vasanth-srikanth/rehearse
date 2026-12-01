@@ -14,6 +14,15 @@ public class Plan {
     private List<String> effects = new ArrayList<>();
     private boolean reversible;
     private String compensation;
+    private Long baseVersion;
+
+    public Long getBaseVersion() {
+        return baseVersion;
+    }
+
+    public void setBaseVersion(Long baseVersion) {
+        this.baseVersion = baseVersion;
+    }
 
     public Plan() {}
 

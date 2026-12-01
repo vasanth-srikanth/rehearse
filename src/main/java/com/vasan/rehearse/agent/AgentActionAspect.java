@@ -32,6 +32,7 @@ public class AgentActionAspect {
 
         AgentContext.Ctx ctx = AgentContext.get();
         if (ctx.mode() == Mode.APPLY) {
+            assertNotStale(action, pjp);
             return pjp.proceed();                 // approval check arrives in Milestone 3
         }
 
@@ -42,6 +43,10 @@ public class AgentActionAspect {
         JsonNode after = snapshot(action.entity(), id);    // same entity, now mutated
 
         ctx.plan().setChanges(diff(action.entity().getSimpleName(), id, before, after));
+        JsonNode v = before.get("version");
+        if (v != null && !v.isNull()) {
+            ctx.plan().setBaseVersion(v.asLong());
+        }
         ctx.plan().setReversible(!action.compensation().isBlank());
         ctx.plan().setCompensation(action.compensation());
         return result;
@@ -80,5 +85,20 @@ public class AgentActionAspect {
     private Object text(JsonNode node) {
         if (node == null || node.isNull()) return null;
         return node.isNumber() ? node.decimalValue() : node.asText();
+    }
+
+    private void assertNotStale(AgentAction action, ProceedingJoinPoint pjp) {
+        Long base = AgentContext.get().plan().getBaseVersion();
+        if (base == null) return;
+
+        Object id = arg(pjp, action.idParam());
+        JsonNode current = snapshot(action.entity(), id);
+
+        if (current == null || current.isNull())
+            throw new StalePlanException("Entity no longer exists");
+
+        long now = current.get("version").asLong();
+        if (now != base)
+            throw new StalePlanException("Plan is stale: expected version " + base + ", found " + now);
     }
 }
