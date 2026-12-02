@@ -13,3 +13,6 @@ target/
 *.log
 .DS_Store
 Thumbs.db
+
+# private learning notes — kept local, never published
+LEARNING.md

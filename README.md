@@ -183,7 +183,6 @@ src/main/java/com/vasan/rehearse/
 └── demo/      seed/reset endpoints for the browser demo
 src/main/resources/static/index.html    the one-page demo UI
 src/test/java/.../milestones/           M1–M6 acceptance tests
-LEARNING.md                             the build roadmap, milestone by milestone
 ```
 
 ---
@@ -217,4 +216,4 @@ H2 console: http://localhost:8080/h2-console — JDBC URL `jdbc:h2:mem:rehearse`
 
 ---
 
-Built as a learning project, documented milestone by milestone in [LEARNING.md](LEARNING.md). MIT licensed.
+Built as a learning project, and kept deliberately small: one domain action, one annotation, one page. MIT licensed.
