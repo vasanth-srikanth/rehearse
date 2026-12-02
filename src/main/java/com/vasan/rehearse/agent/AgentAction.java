@@ -11,5 +11,7 @@ public @interface AgentAction {
     Risk risk() default Risk.LOW;
     Class<?> entity();
     String idParam();
+    /** Extra entity types this action mutates, included in the plan diff. */
+    Class<?>[] alsoSnapshot() default {};
     String compensation() default "";
 }

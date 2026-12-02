@@ -35,6 +35,8 @@ class M2PlanTest {
         assertThat(res.getStatusCode().value()).isEqualTo(202);
         assertThat(res.getBody()).isNotNull();
         assertThat(res.getBody().getChanges()).isNotEmpty();
+        assertThat(res.getBody().getChanges())
+                .anyMatch(c -> "Wallet".equals(c.entity()) && "balance".equals(c.field()));
 
         // the point of the whole exercise:
         assertThat(orderRepo.findById(1234L).orElseThrow().getStatus()).isEqualTo(OrderStatus.PAID);

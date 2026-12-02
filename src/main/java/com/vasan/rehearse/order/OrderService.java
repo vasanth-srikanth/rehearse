@@ -23,7 +23,8 @@ public class OrderService {
 
     @Transactional
     @AgentAction(risk = Risk.HIGH, entity = Order.class,
-            idParam = "orderId", compensation = "reverseRefund")
+            idParam = "orderId", alsoSnapshot = { Wallet.class },
+            compensation = "reverseRefund")
     public Refund refundOrder(long orderId, BigDecimal amount) {
 
         Order order = orders.findById(orderId)

@@ -11,7 +11,9 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Aspect
@@ -39,10 +41,17 @@ public class AgentActionAspect {
         Object id = arg(pjp, action.idParam());
 
         JsonNode before = snapshot(action.entity(), id);   // MUST be before proceed()
-        Object result = pjp.proceed();                     // runs your real method
-        JsonNode after = snapshot(action.entity(), id);    // same entity, now mutated
+        Map<String, JsonNode> relatedBefore = snapshotAll(action.alsoSnapshot());
 
-        ctx.plan().setChanges(diff(action.entity().getSimpleName(), id, before, after));
+        Object result = pjp.proceed();                     // runs your real method
+
+        JsonNode after = snapshot(action.entity(), id);    // same entity, now mutated
+        Map<String, JsonNode> relatedAfter = snapshotAll(action.alsoSnapshot());
+
+        List<Change> changes = new ArrayList<>(diff(action.entity().getSimpleName(), id, before, after));
+        changes.addAll(diffAll(relatedBefore, relatedAfter));
+
+        ctx.plan().setChanges(changes);
         ctx.plan().setArgs(argumentMap(pjp));
 
         JsonNode v = before.get("version");
@@ -81,6 +90,37 @@ public class AgentActionAspect {
                 out.add(new Change(entityName, id, field, text(b), text(a)));
             }
         });
+        return out;
+    }
+
+    /** Snapshot every row of each declared type, keyed by "Type#id". Demo-grade. */
+    private Map<String, JsonNode> snapshotAll(Class<?>[] types) {
+        Map<String, JsonNode> out = new LinkedHashMap<>();
+        var util = em.getEntityManagerFactory().getPersistenceUnitUtil();
+
+        for (Class<?> type : types) {
+            List<?> rows = em.createQuery("select e from " + type.getSimpleName() + " e", type)
+                    .getResultList();
+            for (Object row : rows) {
+                Object entityId = util.getIdentifier(row);
+                out.put(type.getSimpleName() + "#" + entityId, mapper.valueToTree(row));
+            }
+        }
+        return out;
+    }
+
+    private List<Change> diffAll(Map<String, JsonNode> before, Map<String, JsonNode> after) {
+        List<Change> out = new ArrayList<>();
+        for (var entry : before.entrySet()) {
+            JsonNode current = after.get(entry.getKey());
+            if (current == null) continue;
+
+            int sep = entry.getKey().indexOf('#');
+            String type = entry.getKey().substring(0, sep);
+            String entityId = entry.getKey().substring(sep + 1);
+
+            out.addAll(diff(type, entityId, entry.getValue(), current));
+        }
         return out;
     }
 
