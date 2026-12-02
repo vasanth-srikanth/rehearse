@@ -53,7 +53,8 @@ public class AgentActionController {
         PendingPlan p = store.beginApply(planId, req.token());
 
         if (p.getStatus() == PendingPlan.Status.APPLIED) {      // idempotent replay
-            return Map.of("planId", planId, "status", "APPLIED", "result", p.getResult());
+            return Map.of("planId", planId, "status", "APPLIED",
+                    "auditId", p.getAuditId(), "result", p.getResult());
         }
         try {
             var auditRef = new java.util.concurrent.atomic.AtomicReference<AuditLog>();
