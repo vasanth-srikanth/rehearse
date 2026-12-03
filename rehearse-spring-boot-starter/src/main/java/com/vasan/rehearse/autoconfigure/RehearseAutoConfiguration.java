@@ -1,9 +1,6 @@
 package com.vasan.rehearse.autoconfigure;
 
-import com.vasan.rehearse.agent.AgentRunner;
-import com.vasan.rehearse.agent.CompensationInvoker;
-import com.vasan.rehearse.agent.PlanStateException;
-import com.vasan.rehearse.agent.PlanStore;
+import com.vasan.rehearse.agent.*;
 import com.vasan.rehearse.audit.AuditLogRepository;
 import com.vasan.rehearse.audit.AuditService;
 import com.vasan.rehearse.audit.UndoService;
@@ -17,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -54,21 +52,14 @@ public class RehearseAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean
-    public CompensationInvoker noCompensations() {
-        return (name, args) -> {
-            throw new PlanStateException("Action has no compensation: " + name);
-        };
-    }
-
-    @Bean
     public UndoService undoService(AuditLogRepository repo, CompensationInvoker invoker, AuditService audit) {
         return new UndoService(repo, invoker, audit);
     }
 
     @Bean
-    public PlanController planController(PlanStore store, AgentRunner runner, AuditService audit) {
-        return new PlanController(store, runner, audit);
+    public PlanController planController(PlanStore store, AgentRunner runner,
+                                         AuditService audit, PlanService plans) {
+        return new PlanController(store, runner, audit, plans);
     }
 
     @Bean
@@ -79,5 +70,15 @@ public class RehearseAutoConfiguration {
     @Bean
     public RehearseExceptionHandler rehearseExceptionHandler() {
         return new RehearseExceptionHandler();
+    }
+
+    @Bean
+    public ActionCatalog actionCatalog(ApplicationContext ctx) {
+        return new ActionCatalog(ctx);
+    }
+
+    @Bean
+    public PlanService planService(ActionCatalog catalog, AgentRunner runner, PlanStore store) {
+        return new PlanService(catalog, runner, store);
     }
 }

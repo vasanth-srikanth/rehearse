@@ -4,6 +4,7 @@ import com.vasan.rehearse.agent.AgentAction;
 import com.vasan.rehearse.agent.Risk;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.vasan.rehearse.agent.Compensates;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -22,21 +23,25 @@ public class OrderService {
     }
 
     @Transactional
-    @AgentAction(risk = Risk.HIGH, entity = com.vasan.rehearse.sample.order.Order.class,
-            idParam = "orderId", alsoSnapshot = { com.vasan.rehearse.sample.order.Wallet.class },
+    @AgentAction(risk = Risk.HIGH, entity = Order.class,
+            idParam = "orderId", alsoSnapshot = { Wallet.class },
             compensation = "reverseRefund")
-    public com.vasan.rehearse.sample.order.Refund refundOrder(long orderId, BigDecimal amount) {
+    public Refund refundOrder(long orderId, BigDecimal amount) {
 
-        com.vasan.rehearse.sample.order.Order order = orders.findById(orderId)
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("amount must be positive");
+        }
+
+        Order order = orders.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown order " + orderId));
 
-        if (order.getStatus() != com.vasan.rehearse.sample.order.OrderStatus.PAID) {
+        if (order.getStatus() != OrderStatus.PAID) {
             throw new IllegalStateException("Order " + orderId + " is not refundable");
         }
 
-        order.setStatus(com.vasan.rehearse.sample.order.OrderStatus.REFUNDED);
+        order.setStatus(OrderStatus.REFUNDED);
 
-        com.vasan.rehearse.sample.order.Wallet wallet = wallets.findById(1L)
+        Wallet wallet = wallets.findById(1L)
                 .orElseThrow(() -> new IllegalStateException("Demo wallet missing"));
 
         wallet.setBalance(wallet.getBalance().subtract(amount));
@@ -45,11 +50,12 @@ public class OrderService {
     }
 
     @Transactional
+    @Compensates("reverseRefund")
     public void reverseRefund(long orderId, BigDecimal amount) {
         Order order = orders.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown order " + orderId));
 
-        if (order.getStatus() != com.vasan.rehearse.sample.order.OrderStatus.REFUNDED) {
+        if (order.getStatus() != OrderStatus.REFUNDED) {
             throw new IllegalStateException("Order " + orderId + " is not refunded");
         }
 

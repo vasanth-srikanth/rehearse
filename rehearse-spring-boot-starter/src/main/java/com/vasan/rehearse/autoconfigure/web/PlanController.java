@@ -1,18 +1,14 @@
 package com.vasan.rehearse.autoconfigure.web;
 
-import com.vasan.rehearse.agent.AgentRunner;
-import com.vasan.rehearse.agent.ApplyRequest;
-import com.vasan.rehearse.agent.ApproveRequest;
-import com.vasan.rehearse.agent.Mode;
-import com.vasan.rehearse.agent.PendingPlan;
-import com.vasan.rehearse.agent.PlanStore;
+import com.vasan.rehearse.agent.*;
 import com.vasan.rehearse.audit.AuditLog;
 import com.vasan.rehearse.audit.AuditService;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import com.vasan.rehearse.autoconfigure.PlanService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -28,11 +24,13 @@ public class PlanController {
     private final PlanStore store;
     private final AgentRunner runner;
     private final AuditService auditService;
+    private final PlanService plans;
 
-    public PlanController(PlanStore store, AgentRunner runner, AuditService auditService) {
+    public PlanController(PlanStore store, AgentRunner runner, AuditService auditService, PlanService plans) {
         this.store = store;
         this.runner = runner;
         this.auditService = auditService;
+        this.plans = plans;
     }
 
     @PostMapping("/plans/{planId}/approve")
@@ -70,5 +68,27 @@ public class PlanController {
             store.markFailed(p);
             throw e;
         }
+    }
+
+    @PostMapping("/plans")
+    public ResponseEntity<Plan> create(@RequestBody CreatePlanRequest req,
+                                       @RequestHeader(value = "X-Agent-Id", defaultValue = "anonymous") String agentId) {
+        return ResponseEntity.accepted().body(plans.plan(req.action(), req.args(), agentId));
+    }
+
+    @GetMapping("/actions")
+    public List<Map<String, Object>> actions() {
+        return plans.describe();
+    }
+
+    @GetMapping("/plans/{planId}")
+    public Map<String, Object> get(@PathVariable String planId) {
+        PendingPlan p = plans.find(planId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("planId", planId);
+        out.put("status", p.getStatus().name());
+        out.put("plan", p.getPlan());
+        out.put("auditId", p.getAuditId());
+        return out;
     }
 }
